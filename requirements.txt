@@ -1,0 +1,14 @@
+langchain
+langchain-core
+langchain-community
+chromadb
+sentence-transformers
+ollama
+openai
+python-dotenv
+streamlit
+jupyter
+ragas
+datasets
+pandas
+tqdm
