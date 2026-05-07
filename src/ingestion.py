@@ -97,11 +97,43 @@ def extract_author(filename: str) -> str:
     return author_slug.replace("-", " ").title()
 
 
+def remove_footnotes(text: str) -> str:
+    """Remove footnotes from text using regex pattern matching.
+
+    Removes all text enclosed in square brackets starting with "Footnote:"
+    or "Footnote" (case-insensitive). Handles multi-line footnotes.
+
+    Examples::
+
+        "[Footnote: See page 42]" -> ""
+        "This is text[Footnote: _La Philosophie_, by Author]here" -> "This is texthere"
+        
+
+    Args:
+        text: The body text potentially containing footnotes.
+
+    Returns:
+        The cleaned text with all footnotes removed.
+    """
+    # Pattern matches [Footnote: ... ] with any content including newlines
+    # Uses non-greedy matching (.*?) to stop at the first closing bracket
+    pattern = r"\[[Ff]ootnote:.*?\]"
+    return re.sub(pattern, "", text, flags=re.DOTALL|re.IGNORECASE)
+
+def remove_underscore_italics(text: str) -> str:
+    """Remove underscore italics
+    """
+    # Pattern matches [Footnote: ... ] with any content including newlines
+    # Uses non-greedy matching (.*?) to stop at the first closing bracket
+    text = re.sub(r'_([^_]+)_', r'\1', text)
+    return text
+
+
 def load_book(path: Path) -> BookRecord:
     """Load a single .txt file and return a BookRecord dict.
 
-    Reads the file, strips any Project Gutenberg boilerplate, and
-    packages the result with metadata derived from the filename.
+    Reads the file, strips any Project Gutenberg boilerplate, removes
+    footnotes, and packages the result with metadata derived from the filename.
 
     Args:
         path: Absolute or relative path to the .txt file.
@@ -116,6 +148,8 @@ def load_book(path: Path) -> BookRecord:
     """
     raw = path.read_text(encoding="utf-8", errors="replace")
     text = strip_gutenberg_boilerplate(raw)
+    text = remove_footnotes(text)
+    text = remove_underscore_italics(text)
     author = extract_author(path.name)
 
     return BookRecord(
@@ -190,7 +224,7 @@ def load_all_books(directory: Path = RAW_DIR) -> list[BookRecord]:
 # ---------------------------------------------------------------------------
 
 def _print_summary(books: list[BookRecord]) -> None:
-    """Print a human-readable summary table of loaded books."""
+    """Print a human-readable summary table of loaded and cleaned books."""
     if not books:
         print("No .txt files found in data/raw/")
         print("Add files named  author_title.txt  (e.g. plato_republic.txt)")
@@ -199,12 +233,12 @@ def _print_summary(books: list[BookRecord]) -> None:
     col_w = {"author": 20, "chars": 12, "filename": 40}
     header = (
         f"{'Author':<{col_w['author']}}"
-        f"{'Chars':>{col_w['chars']}}"
+        f"{'Chars (cleaned)':>{col_w['chars']}}"
         f"  {'Filename':<{col_w['filename']}}"
     )
     divider = "-" * len(header)
 
-    print(f"\nLoaded {len(books)} book(s) from data/raw/\n")
+    print(f"\nLoaded and cleaned {len(books)} book(s) from data/raw/\n")
     print(header)
     print(divider)
     for book in books:
@@ -216,6 +250,7 @@ def _print_summary(books: list[BookRecord]) -> None:
     print(divider)
     total = sum(b["num_chars"] for b in books)
     print(f"{'TOTAL':<{col_w['author']}}{total:>{col_w['chars']},}\n")
+    print("✓ Footnotes removed from all texts")
 
 
 if __name__ == "__main__":
@@ -225,4 +260,11 @@ if __name__ == "__main__":
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
+    # Save cleaned books to processed directory
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    for book in books:
+        output_path = PROCESSED_DIR / book["filename"]
+        output_path.write_text(book["text"], encoding="utf-8")
+
     _print_summary(books)
+    print(f"✓ Saved {len(books)} processed book(s) to data/processed/")
