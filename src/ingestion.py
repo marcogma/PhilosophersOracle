@@ -31,6 +31,7 @@ class BookRecord(TypedDict):
 # ---------------------------------------------------------------------------
 
 RAW_DIR = Path(__file__).parent.parent / "data" / "raw"
+PROCESSED_DIR = Path(__file__).parent.parent / "data" / "processed"
 
 _GUTENBERG_START = re.compile(
     r"\*\*\*\s*START OF (?:THIS |THE )?PROJECT GUTENBERG",
@@ -123,6 +124,41 @@ def load_book(path: Path) -> BookRecord:
         author=author,
         num_chars=len(text),
     )
+
+
+def process_raw_text(raw_path: Path, output_dir: Path = PROCESSED_DIR) -> Path:
+    """Read a raw text file and save it to the processed directory.
+
+    Reads the raw text file and saves it to the processed directory.
+    Additional cleaning steps can be added to this pipeline later.
+
+    Args:
+        raw_path: Absolute or relative path to the raw .txt file.
+        output_dir: Directory where processed files will be saved.
+                   Defaults to ``data/processed/`` relative to the project root.
+
+    Returns:
+        The Path to the saved processed file.
+
+    Raises:
+        FileNotFoundError: If *raw_path* does not exist.
+        UnicodeDecodeError: If the file is not valid UTF-8.
+    """
+    # Ensure output directory exists
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Read raw text
+    raw = raw_path.read_text(encoding="utf-8", errors="replace")
+
+    # For now, just pass through the raw text (cleaning blocks to be added later)
+    processed_text = raw
+
+    # Save to processed directory with same filename
+    output_path = output_dir / raw_path.name
+    output_path.write_text(processed_text, encoding="utf-8")
+
+    return output_path
+
 
 
 def load_all_books(directory: Path = RAW_DIR) -> list[BookRecord]:
